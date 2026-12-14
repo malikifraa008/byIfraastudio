@@ -1,271 +1,588 @@
+
 const camera = document.getElementById("camera");
 const canvas = document.getElementById("canvas");
 const photo = document.getElementById("photo");
 const countdown = document.getElementById("countdown");
 
-const startCamera = document.getElementById("startCamera");
 const takePhoto = document.getElementById("takePhoto");
 const retakePhoto = document.getElementById("retakePhoto");
 
 const downloadPhoto = document.getElementById("downloadPhoto");
 const downloadStrip = document.getElementById("downloadStrip");
 
+const startCamera = document.getElementById("startCamera");
+
 const filter = document.getElementById("filter");
-const strip = document.getElementById("strip");
 const photoCount = document.getElementById("photoCount");
+
+
+
 
 let stream = null;
 let photos = [];
 let currentPhoto = null;
+let isCounting = false;
 
 
-// FILTERS
+
 function getFilter(value) {
-    if (value === "vintage") {
-        return "sepia(0.5) contrast(1.1)";
-    }
 
-    if (value === "bw") {
-        return "grayscale(1)";
-    }
+    const filters = {
 
-    if (value === "sepia") {
-        return "sepia(1)";
-    }
+       
 
-    if (value === "warm") {
-        return "saturate(1.5) sepia(0.25)";
-    }
+        none: "none",
 
-    if (value === "cool") {
-        return "hue-rotate(15deg) saturate(0.8)";
-    }
+       
 
-    return "none";
+        vintage:
+        "sepia(0.38) contrast(1.12) saturate(0.75) brightness(0.96)",
+
+        retro:
+        "sepia(0.55) contrast(1.15) saturate(0.8) brightness(0.9)",
+
+        faded:
+        "sepia(0.18) contrast(0.82) saturate(0.75) brightness(1.12)",
+
+        grain:
+        "sepia(0.28) contrast(1.18) saturate(0.8) brightness(0.95)",
+
+        mocha:
+        "sepia(0.48) saturate(0.85) contrast(1.08) brightness(0.94)",
+
+     
+
+        glow:
+        "brightness(1.18) contrast(0.88) saturate(1.12)",
+
+        golden:
+        "sepia(0.22) saturate(1.35) brightness(1.12) contrast(0.95)",
+
+        warm:
+        "sepia(0.16) saturate(1.25) brightness(1.1)",
+
+        soft:
+        "brightness(1.12) contrast(0.88) saturate(1.08)",
+
+        dreamy:
+        "brightness(1.16) contrast(0.82) saturate(1.12)",
+
+      
+
+        rose:
+        "sepia(0.12) hue-rotate(320deg) saturate(1.2) brightness(1.08)",
+
+        peach:
+        "sepia(0.18) saturate(1.3) brightness(1.12)",
+
+        cinematic:
+        "contrast(1.3) saturate(0.85) brightness(0.88)",
+
+        cool:
+        "hue-rotate(12deg) saturate(0.85) contrast(1.08)",
+
+        bw:
+        "grayscale(1) contrast(1.15)"
+
+    };
+
+    return filters[value] || "none";
+
 }
 
 
-// CHANGE FILTER
-filter.addEventListener("change", function () {
-    camera.style.filter = getFilter(filter.value);
+
+
+function applyFilter() {
+
+    const selectedFilter = getFilter(filter.value);
+
+    camera.style.filter = selectedFilter;
+
+}
+
+
+
+
+filter.addEventListener("change", function() {
+
+    applyFilter();
+
 });
 
 
-// OPEN CAMERA
-startCamera.addEventListener("click", async function () {
-    try {
-        stream = await navigator.mediaDevices.getUserMedia({
-            video: {
-                facingMode: "user"
-            },
-            audio: false
-        });
 
-        camera.srcObject = stream;
+
+async function openCamera() {
+
+    if (stream) {
 
         camera.style.display = "block";
         photo.style.display = "none";
 
-        camera.style.filter = getFilter(filter.value);
+        applyFilter();
+
+        return true;
+
+    }
+
+    if (!navigator.mediaDevices ||
+        !navigator.mediaDevices.getUserMedia) {
+
+        alert("Please open this website using HTTPS or localhost.");
+
+        return false;
+
+    }
+
+    try {
+
+        stream = await navigator.mediaDevices.getUserMedia({
+
+            video: {
+
+                facingMode: "user"
+
+            },
+
+            audio: false
+
+        });
+
+        camera.srcObject = stream;
 
         await camera.play();
 
-    } catch (error) {
-        alert("Camera open nahi ho raha. Please camera permission allow karo.");
-        console.log(error);
+        camera.style.display = "block";
+
+        photo.style.display = "none";
+
+        applyFilter();
+
+        return true;
+
     }
-});
 
+    catch (error) {
 
-// TAKE PHOTO WITH 3 SECOND COUNTDOWN
-takePhoto.addEventListener("click", async function () {
+        console.log("Camera Error:", error);
 
-    if (!stream || camera.videoWidth === 0) {
-        alert("Please open camera first!");
-        return;
+        stream = null;
+
+        alert("Camera permission allow karo!");
+
+        return false;
+
     }
+
+}
+
+
+
+
+if (startCamera) {
+
+    startCamera.addEventListener("click", openCamera);
+
+}
+
+
+
+
+camera.addEventListener("click", openCamera);
+
+
+
+
+function wait(ms) {
+
+    return new Promise(resolve =>
+
+        setTimeout(resolve, ms)
+
+    );
+
+}
+
+takePhoto.addEventListener("click", async function() {
+
+    if (isCounting) return;
 
     if (photos.length >= 4) {
-        alert("All 4 photos are completed!");
+
+        alert("Your 4 photo strip is complete!");
+
         return;
+
     }
+
+    if (!stream) {
+
+        const opened = await openCamera();
+
+        if (!opened) return;
+
+        alert("Camera is ready! Click TAKE PHOTO again.");
+
+        return;
+
+    }
+
+    if (camera.videoWidth === 0) {
+
+        alert("Camera is still loading!");
+
+        return;
+
+    }
+
+    isCounting = true;
 
     takePhoto.disabled = true;
 
-    countdown.style.display = "block";
+    try {
 
-    for (let i = 3; i >= 1; i--) {
-        countdown.textContent = i;
+       
 
-        await new Promise(function (resolve) {
-            setTimeout(resolve, 1000);
-        });
+        countdown.style.display = "block";
+
+        for (let i = 3; i >= 1; i--) {
+
+            countdown.textContent = i;
+
+            await wait(1000);
+
+        }
+
+        countdown.textContent = "♡";
+
+        await wait(250);
+
+
+      
+
+        canvas.width = camera.videoWidth;
+
+        canvas.height = camera.videoHeight;
+
+        const ctx = canvas.getContext("2d");
+
+     
+        ctx.save();
+
+        ctx.translate(canvas.width, 0);
+
+        ctx.scale(-1, 1);
+
+      
+
+        ctx.filter = getFilter(filter.value);
+
+       
+
+        ctx.drawImage(
+
+            camera,
+
+            0,
+
+            0,
+
+            canvas.width,
+
+            canvas.height
+
+        );
+
+        ctx.restore();
+
+      
+
+        ctx.filter = "none";
+
+
+        
+        currentPhoto = canvas.toDataURL("image/png");
+
+        photos.push(currentPhoto);
+
+
+     
+
+        photo.src = currentPhoto;
+
+        photo.style.display = "block";
+
+        camera.style.display = "none";
+
+
+        // UPDATE STRIP
+
+        updateStrip();
+
     }
 
-    countdown.textContent = "";
+    catch (error) {
 
-    await new Promise(function (resolve) {
-        setTimeout(resolve, 300);
-    });
+        console.log("Photo Error:", error);
 
-    canvas.width = camera.videoWidth;
-    canvas.height = camera.videoHeight;
+        alert("Unable to capture photo!");
 
-    const context = canvas.getContext("2d");
+    }
 
-    context.save();
+    finally {
 
-    context.translate(canvas.width, 0);
-    context.scale(-1, 1);
+        countdown.style.display = "none";
 
-    context.filter = getFilter(filter.value);
+        takePhoto.disabled = false;
 
-    context.drawImage(
-        camera,
-        0,
-        0,
-        canvas.width,
-        canvas.height
-    );
+        isCounting = false;
 
-    context.restore();
+    }
 
-    currentPhoto = canvas.toDataURL("image/png");
-
-    photos.push(currentPhoto);
-
-    updateStrip();
-
-    countdown.style.display = "none";
-    takePhoto.disabled = false;
 });
 
 
-// UPDATE PHOTO STRIP
+
+
 function updateStrip() {
 
     const boxes = document.querySelectorAll(".strip-photo");
 
-    boxes.forEach(function (box, index) {
+    boxes.forEach(function(box, index) {
 
         if (photos[index]) {
+
             box.innerHTML = "";
 
             const img = document.createElement("img");
 
             img.src = photos[index];
 
+            img.alt = "Photo " + (index + 1);
+
             box.appendChild(img);
 
-        } else {
-            box.innerHTML = "0" + (index + 1);
+        }
+
+        else {
+
+            box.textContent = "0" + (index + 1);
+
         }
 
     });
 
-    photoCount.textContent = photos.length + " / 4 PHOTOS";
+    photoCount.textContent =
+
+        photos.length + " / 4 PHOTOS";
+
 }
 
 
-// RETAKE LAST PHOTO
-retakePhoto.addEventListener("click", function () {
+
+
+retakePhoto.addEventListener("click", function() {
+
+    if (isCounting) return;
 
     if (photos.length === 0) {
+
         alert("No photo to retake!");
+
         return;
+
     }
+
 
     photos.pop();
 
-    currentPhoto = photos.length > 0
-        ? photos[photos.length - 1]
-        : null;
+    currentPhoto = null;
 
     updateStrip();
 
+   
+
     camera.style.display = "block";
+
     photo.style.display = "none";
 
-    countdown.style.display = "none";
+    applyFilter();
+
 });
 
 
-// DOWNLOAD SINGLE PHOTO
-downloadPhoto.addEventListener("click", function () {
+
+
+downloadPhoto.addEventListener("click", function() {
 
     if (!currentPhoto) {
+
         alert("Please take a photo first!");
+
         return;
+
     }
 
     const link = document.createElement("a");
 
     link.href = currentPhoto;
-    link.download = "Ifraa-Photo.png";
+
+    link.download = "By-Ifraa-Studio.png";
+
+    document.body.appendChild(link);
 
     link.click();
+
+    link.remove();
+
 });
 
 
-// DOWNLOAD PHOTO STRIP
-downloadStrip.addEventListener("click", function () {
+
+
+downloadStrip.addEventListener("click", async function() {
 
     if (photos.length !== 4) {
-        alert("Please complete all 4 photos first!");
+
+        alert("Please capture all 4 photos first!");
+
         return;
+
     }
 
     const stripCanvas = document.createElement("canvas");
 
-    stripCanvas.width = 600;
+    stripCanvas.width = 500;
+
     stripCanvas.height = 1900;
 
-    const context = stripCanvas.getContext("2d");
+    const ctx = stripCanvas.getContext("2d");
 
-    context.fillStyle = "#f5ead8";
-    context.fillRect(0, 0, 600, 1900);
 
-    let loaded = 0;
+  
 
-    photos.forEach(function (photoData, index) {
+    ctx.fillStyle = "#f5e8dc";
 
-        const img = new Image();
+    ctx.fillRect(0, 0, 500, 1900);
 
-        img.onload = function () {
 
-            context.drawImage(
+    try {
+
+      
+
+        const images = await Promise.all(
+
+            photos.map(function(data) {
+
+                return new Promise(function(resolve, reject) {
+
+                    const img = new Image();
+
+                    img.onload = function() {
+
+                        resolve(img);
+
+                    };
+
+                    img.onerror = reject;
+
+                    img.src = data;
+
+                });
+
+            })
+
+        );
+
+
+       
+
+        images.forEach(function(img, index) {
+
+            const y = 30 + index * 440;
+
+            ctx.drawImage(
+
                 img,
-                40,
-                40 + index * 450,
-                520,
-                390
+
+                35,
+
+                y,
+
+                430,
+
+                346
+
             );
 
-            loaded++;
+        });
 
-            if (loaded === 4) {
 
-                context.fillStyle = "#641b2b";
-                context.font = "bold 28px Georgia";
-                context.textAlign = "center";
 
-                context.fillText(
-                    "BY IFRAA STUDIO",
-                    300,
-                    1850
-                );
+        ctx.fillStyle = "#650d1b";
 
-                const link = document.createElement("a");
+        ctx.font = "bold 25px Georgia";
 
-                link.download = "Ifraa-Photo-Strip.png";
-                link.href = stripCanvas.toDataURL("image/png");
+        ctx.textAlign = "center";
 
-                link.click();
-            }
-        };
+        ctx.fillText(
 
-        img.src = photoData;
+            "BY IFRAA STUDIO",
 
-    });
+            250,
+
+            1815
+
+        );
+
+
+        const link = document.createElement("a");
+
+        link.href = stripCanvas.toDataURL("image/png");
+
+        link.download = "By-Ifraa-Photo-Strip.png";
+
+        document.body.appendChild(link);
+
+        link.click();
+
+        link.remove();
+
+    }
+
+    catch (error) {
+
+        console.log("Strip Error:", error);
+
+        alert("Unable to create photo strip!");
+
+    }
 
 });
+
+
+
+
+
+window.addEventListener("beforeunload", function() {
+
+    if (stream) {
+
+        stream.getTracks().forEach(function(track) {
+
+            track.stop();
+
+        });
+
+    }
+
+});
+
+
+
+updateStrip();
+
+applyFilter();
+
+console.log("BY IFRAA STUDIO READY ♡");

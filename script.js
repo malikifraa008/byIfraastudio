@@ -21,9 +21,7 @@ let currentPhoto = null;
 let isCounting = false;
 
 
-// ===================================
-// FILTER COLLECTION
-// ===================================
+// FILTERS
 
 function getFilter(value) {
 
@@ -82,9 +80,7 @@ function getFilter(value) {
 }
 
 
-// ===================================
 // APPLY FILTER
-// ===================================
 
 function applyFilter() {
 
@@ -95,13 +91,14 @@ function applyFilter() {
 filter.addEventListener("change", applyFilter);
 
 
-// ===================================
 // CAMERA
-// ===================================
 
 async function openCamera() {
 
-    if (stream && stream.active) {
+    if (
+        stream &&
+        stream.getTracks().some(track => track.readyState === "live")
+    ) {
 
         camera.style.display = "block";
         photo.style.display = "none";
@@ -109,14 +106,16 @@ async function openCamera() {
         applyFilter();
 
         return true;
+
     }
 
     if (!navigator.mediaDevices ||
         !navigator.mediaDevices.getUserMedia) {
 
-        alert("Please open website using HTTPS or localhost.");
+        alert("Please open this website using HTTPS or localhost.");
 
         return false;
+
     }
 
     try {
@@ -153,9 +152,13 @@ async function openCamera() {
         alert("Camera permission allow karo!");
 
         return false;
+
     }
+
 }
 
+
+// START CAMERA BUTTON
 
 if (startCamera) {
 
@@ -166,24 +169,39 @@ if (startCamera) {
 camera.addEventListener("click", openCamera);
 
 
-// ===================================
-// COUNTDOWN
-// ===================================
+// WAIT
 
 function wait(ms) {
 
-    return new Promise(resolve =>
-        setTimeout(resolve, ms)
-    );
+    return new Promise(resolve => setTimeout(resolve, ms));
 
 }
 
 
-// ===================================
-// TAKE PHOTO
-// ===================================
+// WAIT FOR CAMERA VIDEO
 
-takePhoto.addEventListener("click", async function () {
+async function waitForCamera() {
+
+    for (let i = 0; i < 50; i++) {
+
+        if (camera.videoWidth > 0 && camera.videoHeight > 0) {
+
+            return true;
+
+        }
+
+        await wait(100);
+
+    }
+
+    return false;
+
+}
+
+
+// TAKE PHOTO
+
+takePhoto.addEventListener("click", async function() {
 
     if (isCounting) return;
 
@@ -192,24 +210,26 @@ takePhoto.addEventListener("click", async function () {
         alert("Your 4 photo strip is complete!");
 
         return;
+
     }
 
-    if (!stream || !stream.active) {
+    if (!stream ||
+        !stream.getTracks().some(track => track.readyState === "live")) {
 
         const opened = await openCamera();
 
         if (!opened) return;
 
-        alert("Camera is ready! Click TAKE PHOTO again.");
-
-        return;
     }
 
-    if (camera.videoWidth === 0) {
+    const ready = await waitForCamera();
+
+    if (!ready) {
 
         alert("Camera is still loading!");
 
         return;
+
     }
 
     isCounting = true;
@@ -218,7 +238,12 @@ takePhoto.addEventListener("click", async function () {
 
     try {
 
+        camera.style.display = "block";
+        photo.style.display = "none";
+
         countdown.style.display = "block";
+
+        // 3 SECOND COUNTDOWN
 
         for (let i = 3; i >= 1; i--) {
 
@@ -228,10 +253,7 @@ takePhoto.addEventListener("click", async function () {
 
         }
 
-        countdown.textContent = "♡";
-
-        await wait(250);
-
+        countdown.textContent = "";
 
         // CAPTURE PHOTO
 
@@ -242,7 +264,7 @@ takePhoto.addEventListener("click", async function () {
 
         ctx.save();
 
-        // MIRROR CAMERA PHOTO
+        // MIRROR PHOTO
 
         ctx.translate(canvas.width, 0);
         ctx.scale(-1, 1);
@@ -263,27 +285,18 @@ takePhoto.addEventListener("click", async function () {
 
         ctx.filter = "none";
 
-
         // SAVE PHOTO
 
         currentPhoto = canvas.toDataURL("image/png");
 
         photos.push(currentPhoto);
 
-
-        // ===================================
-        // IMPORTANT CAMERA FIX
-        // KEEP CAMERA LIVE FOR NEXT POSE
-        // ===================================
+        // KEEP CAMERA LIVE
 
         camera.style.display = "block";
-
         photo.style.display = "none";
 
-        applyFilter();
-
-
-        // UPDATE PHOTO STRIP
+        // UPDATE STRIP
 
         updateStrip();
 
@@ -299,6 +312,8 @@ takePhoto.addEventListener("click", async function () {
 
     finally {
 
+        countdown.textContent = "";
+
         countdown.style.display = "none";
 
         takePhoto.disabled = false;
@@ -310,15 +325,13 @@ takePhoto.addEventListener("click", async function () {
 });
 
 
-// ===================================
 // UPDATE PHOTO STRIP PREVIEW
-// ===================================
 
 function updateStrip() {
 
     const boxes = document.querySelectorAll(".strip-photo");
 
-    boxes.forEach(function (box, index) {
+    boxes.forEach(function(box, index) {
 
         if (photos[index]) {
 
@@ -336,6 +349,8 @@ function updateStrip() {
 
         else {
 
+            box.innerHTML = "";
+
             box.textContent = "0" + (index + 1);
 
         }
@@ -348,11 +363,9 @@ function updateStrip() {
 }
 
 
-// ===================================
-// RETAKE LAST PHOTO
-// ===================================
+// RETAKE LAST PHOTO ONLY
 
-retakePhoto.addEventListener("click", function () {
+retakePhoto.addEventListener("click", function() {
 
     if (isCounting) return;
 
@@ -361,20 +374,22 @@ retakePhoto.addEventListener("click", function () {
         alert("No photo to retake!");
 
         return;
+
     }
 
     // REMOVE ONLY LAST PHOTO
 
     photos.pop();
 
-    currentPhoto = photos.length
+    // PREVIOUS PHOTO BECOMES LATEST
+
+    currentPhoto = photos.length > 0
         ? photos[photos.length - 1]
         : null;
 
     updateStrip();
 
-
-    // KEEP CAMERA LIVE
+    // KEEP CAMERA OPEN
 
     camera.style.display = "block";
 
@@ -385,17 +400,16 @@ retakePhoto.addEventListener("click", function () {
 });
 
 
-// ===================================
 // DOWNLOAD SINGLE PHOTO
-// ===================================
 
-downloadPhoto.addEventListener("click", function () {
+downloadPhoto.addEventListener("click", function() {
 
     if (!currentPhoto) {
 
         alert("Please take a photo first!");
 
         return;
+
     }
 
     const link = document.createElement("a");
@@ -413,49 +427,20 @@ downloadPhoto.addEventListener("click", function () {
 });
 
 
-// ===================================
-// IMAGE LOADING
-// ===================================
+function drawPhoto(ctx, img, x, y, width, height) {
 
-function loadImage(data) {
+    const sourceRatio = img.width / img.height;
 
-    return new Promise(function (resolve, reject) {
-
-        const img = new Image();
-
-        img.onload = function () {
-
-            resolve(img);
-
-        };
-
-        img.onerror = reject;
-
-        img.src = data;
-
-    });
-
-}
-
-
-// ===================================
-// IMAGE CROP WITHOUT STRETCHING
-// ===================================
-
-function drawCover(ctx, img, x, y, width, height) {
-
-    const imageRatio = img.width / img.height;
-
-    const boxRatio = width / height;
+    const targetRatio = width / height;
 
     let sx = 0;
     let sy = 0;
     let sw = img.width;
     let sh = img.height;
 
-    if (imageRatio > boxRatio) {
+    if (sourceRatio > targetRatio) {
 
-        sw = img.height * boxRatio;
+        sw = img.height * targetRatio;
 
         sx = (img.width - sw) / 2;
 
@@ -463,7 +448,7 @@ function drawCover(ctx, img, x, y, width, height) {
 
     else {
 
-        sh = img.width / boxRatio;
+        sh = img.width / targetRatio;
 
         sy = (img.height - sh) / 2;
 
@@ -471,76 +456,68 @@ function drawCover(ctx, img, x, y, width, height) {
 
     ctx.drawImage(
         img,
-        sx,
-        sy,
-        sw,
-        sh,
-        x,
-        y,
-        width,
-        height
+        sx, sy, sw, sh,
+        x, y, width, height
     );
 
 }
-
-
-// ===================================
-// DOWNLOAD MOBILE-FRIENDLY PHOTO STRIP
-// ===================================
-
-downloadStrip.addEventListener("click", async function () {
+downloadStrip.addEventListener("click", async function() {
 
     if (photos.length !== 4) {
 
         alert("Please capture all 4 photos first!");
 
         return;
+
     }
 
     try {
 
         const stripCanvas = document.createElement("canvas");
 
-        stripCanvas.width = 500;
-
-        stripCanvas.height = 1600;
-
-        const ctx = stripCanvas.getContext("2d");
-
-
-        // BACKGROUND
-
+        const ctx = stripCanvas.getContext("2d");  
+      stripCanvas.width = 600;
+        stripCanvas.height = 1880;
         ctx.fillStyle = "#f5e8dc";
 
-        ctx.fillRect(0, 0, 500, 1600);
-
-
-        // LOAD ALL FOUR PHOTOS
-
+        ctx.fillRect(
+            0,
+            0,
+            stripCanvas.width,
+            stripCanvas.height
+        );
         const images = await Promise.all(
 
-            photos.map(function (data) {
+            photos.map(function(data) {
 
-                return loadImage(data);
+                return new Promise(function(resolve, reject) {
+
+                    const img = new Image();
+
+                    img.onload = function() {
+
+                        resolve(img);
+
+                    };
+
+                    img.onerror = reject;
+
+                    img.src = data;
+
+                });
 
             })
 
         );
+        images.forEach(function(img, index) {
 
+            const x = 24;
+            const y = 24 + index * 434;
 
-        // DRAW PHOTOS WITH SMALL GAPS
+            const width = 552;
+            const height = 414;
 
-        images.forEach(function (img, index) {
-
-            const x = 35;
-
-            const y = 30 + index * 370;
-
-            const width = 430;
-
-            const height = 330;
-
-            drawCover(
+            drawPhoto(
                 ctx,
                 img,
                 x,
@@ -550,25 +527,17 @@ downloadStrip.addEventListener("click", async function () {
             );
 
         });
-
-
-        // STUDIO BRANDING
-
         ctx.fillStyle = "#650d1b";
 
-        ctx.font = "bold 25px Georgia";
+        ctx.font = "bold 30px Georgia";
 
         ctx.textAlign = "center";
 
         ctx.fillText(
             "BY IFRAA STUDIO",
-            250,
-            1550
+            300,
+            1830
         );
-
-
-        // DOWNLOAD
-
         const link = document.createElement("a");
 
         link.href = stripCanvas.toDataURL("image/png");
@@ -592,17 +561,11 @@ downloadStrip.addEventListener("click", async function () {
     }
 
 });
-
-
-// ===================================
-// STOP CAMERA WHEN LEAVING WEBSITE
-// ===================================
-
-window.addEventListener("beforeunload", function () {
+window.addEventListener("beforeunload", function() {
 
     if (stream) {
 
-        stream.getTracks().forEach(function (track) {
+        stream.getTracks().forEach(function(track) {
 
             track.stop();
 
@@ -611,14 +574,8 @@ window.addEventListener("beforeunload", function () {
     }
 
 });
-
-
-// ===================================
-// INITIALIZE WEBSITE
-// ===================================
-
 updateStrip();
 
 applyFilter();
 
-console.log("BY IFRAA STUDIO READY ♡");
+console.log("BY IFRAA STUDIO READY");

@@ -15,25 +15,21 @@ const startCamera = document.getElementById("startCamera");
 const filter = document.getElementById("filter");
 const photoCount = document.getElementById("photoCount");
 
-
-
-
 let stream = null;
 let photos = [];
 let currentPhoto = null;
 let isCounting = false;
 
 
+// ===================================
+// FILTER COLLECTION
+// ===================================
 
 function getFilter(value) {
 
     const filters = {
 
-       
-
         none: "none",
-
-       
 
         vintage:
         "sepia(0.38) contrast(1.12) saturate(0.75) brightness(0.96)",
@@ -50,8 +46,6 @@ function getFilter(value) {
         mocha:
         "sepia(0.48) saturate(0.85) contrast(1.08) brightness(0.94)",
 
-     
-
         glow:
         "brightness(1.18) contrast(0.88) saturate(1.12)",
 
@@ -66,8 +60,6 @@ function getFilter(value) {
 
         dreamy:
         "brightness(1.16) contrast(0.82) saturate(1.12)",
-
-      
 
         rose:
         "sepia(0.12) hue-rotate(320deg) saturate(1.2) brightness(1.08)",
@@ -87,35 +79,29 @@ function getFilter(value) {
     };
 
     return filters[value] || "none";
-
 }
 
 
-
+// ===================================
+// APPLY FILTER
+// ===================================
 
 function applyFilter() {
 
-    const selectedFilter = getFilter(filter.value);
-
-    camera.style.filter = selectedFilter;
+    camera.style.filter = getFilter(filter.value);
 
 }
 
+filter.addEventListener("change", applyFilter);
 
 
-
-filter.addEventListener("change", function() {
-
-    applyFilter();
-
-});
-
-
-
+// ===================================
+// CAMERA
+// ===================================
 
 async function openCamera() {
 
-    if (stream) {
+    if (stream && stream.active) {
 
         camera.style.display = "block";
         photo.style.display = "none";
@@ -123,16 +109,14 @@ async function openCamera() {
         applyFilter();
 
         return true;
-
     }
 
     if (!navigator.mediaDevices ||
         !navigator.mediaDevices.getUserMedia) {
 
-        alert("Please open this website using HTTPS or localhost.");
+        alert("Please open website using HTTPS or localhost.");
 
         return false;
-
     }
 
     try {
@@ -140,9 +124,7 @@ async function openCamera() {
         stream = await navigator.mediaDevices.getUserMedia({
 
             video: {
-
                 facingMode: "user"
-
             },
 
             audio: false
@@ -154,7 +136,6 @@ async function openCamera() {
         await camera.play();
 
         camera.style.display = "block";
-
         photo.style.display = "none";
 
         applyFilter();
@@ -172,12 +153,8 @@ async function openCamera() {
         alert("Camera permission allow karo!");
 
         return false;
-
     }
-
 }
-
-
 
 
 if (startCamera) {
@@ -186,25 +163,27 @@ if (startCamera) {
 
 }
 
-
-
-
 camera.addEventListener("click", openCamera);
 
 
-
+// ===================================
+// COUNTDOWN
+// ===================================
 
 function wait(ms) {
 
     return new Promise(resolve =>
-
         setTimeout(resolve, ms)
-
     );
 
 }
 
-takePhoto.addEventListener("click", async function() {
+
+// ===================================
+// TAKE PHOTO
+// ===================================
+
+takePhoto.addEventListener("click", async function () {
 
     if (isCounting) return;
 
@@ -213,10 +192,9 @@ takePhoto.addEventListener("click", async function() {
         alert("Your 4 photo strip is complete!");
 
         return;
-
     }
 
-    if (!stream) {
+    if (!stream || !stream.active) {
 
         const opened = await openCamera();
 
@@ -225,7 +203,6 @@ takePhoto.addEventListener("click", async function() {
         alert("Camera is ready! Click TAKE PHOTO again.");
 
         return;
-
     }
 
     if (camera.videoWidth === 0) {
@@ -233,7 +210,6 @@ takePhoto.addEventListener("click", async function() {
         alert("Camera is still loading!");
 
         return;
-
     }
 
     isCounting = true;
@@ -241,8 +217,6 @@ takePhoto.addEventListener("click", async function() {
     takePhoto.disabled = true;
 
     try {
-
-       
 
         countdown.style.display = "block";
 
@@ -259,64 +233,57 @@ takePhoto.addEventListener("click", async function() {
         await wait(250);
 
 
-      
+        // CAPTURE PHOTO
 
         canvas.width = camera.videoWidth;
-
         canvas.height = camera.videoHeight;
 
         const ctx = canvas.getContext("2d");
 
-     
         ctx.save();
 
-        ctx.translate(canvas.width, 0);
+        // MIRROR CAMERA PHOTO
 
+        ctx.translate(canvas.width, 0);
         ctx.scale(-1, 1);
 
-      
+        // APPLY SELECTED FILTER
 
         ctx.filter = getFilter(filter.value);
 
-       
-
         ctx.drawImage(
-
             camera,
-
             0,
-
             0,
-
             canvas.width,
-
             canvas.height
-
         );
 
         ctx.restore();
 
-      
-
         ctx.filter = "none";
 
 
-        
+        // SAVE PHOTO
+
         currentPhoto = canvas.toDataURL("image/png");
 
         photos.push(currentPhoto);
 
 
-     
+        // ===================================
+        // IMPORTANT CAMERA FIX
+        // KEEP CAMERA LIVE FOR NEXT POSE
+        // ===================================
 
-        photo.src = currentPhoto;
+        camera.style.display = "block";
 
-        photo.style.display = "block";
+        photo.style.display = "none";
 
-        camera.style.display = "none";
+        applyFilter();
 
 
-        // UPDATE STRIP
+        // UPDATE PHOTO STRIP
 
         updateStrip();
 
@@ -343,13 +310,15 @@ takePhoto.addEventListener("click", async function() {
 });
 
 
-
+// ===================================
+// UPDATE PHOTO STRIP PREVIEW
+// ===================================
 
 function updateStrip() {
 
     const boxes = document.querySelectorAll(".strip-photo");
 
-    boxes.forEach(function(box, index) {
+    boxes.forEach(function (box, index) {
 
         if (photos[index]) {
 
@@ -374,15 +343,16 @@ function updateStrip() {
     });
 
     photoCount.textContent =
-
         photos.length + " / 4 PHOTOS";
 
 }
 
 
+// ===================================
+// RETAKE LAST PHOTO
+// ===================================
 
-
-retakePhoto.addEventListener("click", function() {
+retakePhoto.addEventListener("click", function () {
 
     if (isCounting) return;
 
@@ -391,17 +361,20 @@ retakePhoto.addEventListener("click", function() {
         alert("No photo to retake!");
 
         return;
-
     }
 
+    // REMOVE ONLY LAST PHOTO
 
     photos.pop();
 
-    currentPhoto = null;
+    currentPhoto = photos.length
+        ? photos[photos.length - 1]
+        : null;
 
     updateStrip();
 
-   
+
+    // KEEP CAMERA LIVE
 
     camera.style.display = "block";
 
@@ -412,16 +385,17 @@ retakePhoto.addEventListener("click", function() {
 });
 
 
+// ===================================
+// DOWNLOAD SINGLE PHOTO
+// ===================================
 
-
-downloadPhoto.addEventListener("click", function() {
+downloadPhoto.addEventListener("click", function () {
 
     if (!currentPhoto) {
 
         alert("Please take a photo first!");
 
         return;
-
     }
 
     const link = document.createElement("a");
@@ -439,86 +413,146 @@ downloadPhoto.addEventListener("click", function() {
 });
 
 
+// ===================================
+// IMAGE LOADING
+// ===================================
+
+function loadImage(data) {
+
+    return new Promise(function (resolve, reject) {
+
+        const img = new Image();
+
+        img.onload = function () {
+
+            resolve(img);
+
+        };
+
+        img.onerror = reject;
+
+        img.src = data;
+
+    });
+
+}
 
 
-downloadStrip.addEventListener("click", async function() {
+// ===================================
+// IMAGE CROP WITHOUT STRETCHING
+// ===================================
+
+function drawCover(ctx, img, x, y, width, height) {
+
+    const imageRatio = img.width / img.height;
+
+    const boxRatio = width / height;
+
+    let sx = 0;
+    let sy = 0;
+    let sw = img.width;
+    let sh = img.height;
+
+    if (imageRatio > boxRatio) {
+
+        sw = img.height * boxRatio;
+
+        sx = (img.width - sw) / 2;
+
+    }
+
+    else {
+
+        sh = img.width / boxRatio;
+
+        sy = (img.height - sh) / 2;
+
+    }
+
+    ctx.drawImage(
+        img,
+        sx,
+        sy,
+        sw,
+        sh,
+        x,
+        y,
+        width,
+        height
+    );
+
+}
+
+
+// ===================================
+// DOWNLOAD MOBILE-FRIENDLY PHOTO STRIP
+// ===================================
+
+downloadStrip.addEventListener("click", async function () {
 
     if (photos.length !== 4) {
 
         alert("Please capture all 4 photos first!");
 
         return;
-
     }
-
-    const stripCanvas = document.createElement("canvas");
-
-    stripCanvas.width = 500;
-
-    stripCanvas.height = 1900;
-
-    const ctx = stripCanvas.getContext("2d");
-
-
-  
-
-    ctx.fillStyle = "#f5e8dc";
-
-    ctx.fillRect(0, 0, 500, 1900);
-
 
     try {
 
-      
+        const stripCanvas = document.createElement("canvas");
+
+        stripCanvas.width = 500;
+
+        stripCanvas.height = 1600;
+
+        const ctx = stripCanvas.getContext("2d");
+
+
+        // BACKGROUND
+
+        ctx.fillStyle = "#f5e8dc";
+
+        ctx.fillRect(0, 0, 500, 1600);
+
+
+        // LOAD ALL FOUR PHOTOS
 
         const images = await Promise.all(
 
-            photos.map(function(data) {
+            photos.map(function (data) {
 
-                return new Promise(function(resolve, reject) {
-
-                    const img = new Image();
-
-                    img.onload = function() {
-
-                        resolve(img);
-
-                    };
-
-                    img.onerror = reject;
-
-                    img.src = data;
-
-                });
+                return loadImage(data);
 
             })
 
         );
 
 
-       
+        // DRAW PHOTOS WITH SMALL GAPS
 
-        images.forEach(function(img, index) {
+        images.forEach(function (img, index) {
 
-            const y = 30 + index * 440;
+            const x = 35;
 
-            ctx.drawImage(
+            const y = 30 + index * 370;
 
+            const width = 430;
+
+            const height = 330;
+
+            drawCover(
+                ctx,
                 img,
-
-                35,
-
+                x,
                 y,
-
-                430,
-
-                346
-
+                width,
+                height
             );
 
         });
 
 
+        // STUDIO BRANDING
 
         ctx.fillStyle = "#650d1b";
 
@@ -527,15 +561,13 @@ downloadStrip.addEventListener("click", async function() {
         ctx.textAlign = "center";
 
         ctx.fillText(
-
             "BY IFRAA STUDIO",
-
             250,
-
-            1815
-
+            1550
         );
 
+
+        // DOWNLOAD
 
         const link = document.createElement("a");
 
@@ -562,14 +594,15 @@ downloadStrip.addEventListener("click", async function() {
 });
 
 
+// ===================================
+// STOP CAMERA WHEN LEAVING WEBSITE
+// ===================================
 
-
-
-window.addEventListener("beforeunload", function() {
+window.addEventListener("beforeunload", function () {
 
     if (stream) {
 
-        stream.getTracks().forEach(function(track) {
+        stream.getTracks().forEach(function (track) {
 
             track.stop();
 
@@ -580,6 +613,9 @@ window.addEventListener("beforeunload", function() {
 });
 
 
+// ===================================
+// INITIALIZE WEBSITE
+// ===================================
 
 updateStrip();
 
